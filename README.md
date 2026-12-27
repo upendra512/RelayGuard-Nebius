@@ -4,3 +4,12 @@ The existing README reports 40 synthetic cases across 3 variants with actual loc
 Next: apply for free Builder Program credits, confirm no paid overage/credit card requirements; verify current API documentation and model price; connect Nebius inference to genuine evaluation/incident diagnosis; use public or synthetic data; cap all calls and keep secrets out of Git. In-memory reservations here are single-process only, not a provider billing guarantee. Remote calls disabled until credit and hard-cap verification.
 Target overall awards and NVIDIA special award only if Nemotron model genuinely supports multimodal incident analysis. Submit by 12 March 01:30 IST, aim 10 March. Rules: https://nebiusaibuilderhackathon.devpost.com/rules
 Run: python -m unittest discover -s . -v
+
+## Persistent reservation and benchmark
+`ledger.py` uses SQLite to preserve local reservations across processes and restarts. It is not yet connected to live provider transport, nor a provider-side billing cap.
+`benchmark_cli.py` scores a JSON mapping from synthetic incident case ID to response string; missing entries count as errors rather than being omitted.
+```sh
+python benchmark_cli.py responses.json
+python -m unittest discover -v
+```
+23 local tests passed, including concurrent reservation limits and benchmark command-line integration. No actual cloud inference results are claimed.
