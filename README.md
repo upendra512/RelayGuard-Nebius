@@ -13,3 +13,6 @@ python benchmark_cli.py responses.json
 python -m unittest discover -v
 ```
 23 local tests passed, including concurrent reservation limits and benchmark command-line integration. No actual cloud inference results are claimed.
+
+## Real provider request boundary
+`token_factory.py` implements the official HTTPS chat-completions request and reserves budget atomically before dispatch. It blocks until provider-side free-credit-only conditions are confirmed. 26 local tests pass (including mocked transport); no real inference yet. See [live pilot checklist](LIVE_PILOT.md).
