@@ -16,3 +16,6 @@ python -m unittest discover -v
 
 ## Real provider request boundary
 `token_factory.py` implements the official HTTPS chat-completions request and reserves budget atomically before dispatch. It blocks until provider-side free-credit-only conditions are confirmed. 26 local tests pass (including mocked transport); no real inference yet. See [live pilot checklist](LIVE_PILOT.md).
+
+## 29 December verification
+30 Python tests passed locally. `pilot_cost.PilotBudget` calculates upward-rounded integer microdollar reservations using explicitly verified prices and token limits, including bounded reasoning tokens. The gate blocks unverified paid overage and reserves no more than half of confirmed free credits. This is not a live provider billing cap or actual cloud inference evidence.
