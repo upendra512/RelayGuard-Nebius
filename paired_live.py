@@ -9,6 +9,7 @@ from evaluation import score_response
 from ledger import Ledger
 from pilot_cost import PilotBudget
 from token_factory import send_incident, ENDPOINTS
+from usage_guard import validate_usage
 
 
 def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path,
@@ -38,15 +39,12 @@ def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path
                          worst_case_microdollars=cost,free_credit_only_confirmed=confirmed,region=region)
                 score=score_response(case,r["content"])
                 usage=r.get("usage")
-                raw_usage=usage if isinstance(usage,dict) else {}
-                score["usage"]={k:v for k,v in raw_usage.items() if k in {"prompt_tokens","completion_tokens","total_tokens"} and type(v) is int and v>=0}
+                score["usage"],usage_ok=validate_usage(usage,b)
                 score["model"]=model
                 score["latency_ms"]=round((perf_counter()-started)*1000)
                 results.append(score)
                 # Unknown or unexpectedly large usage is not safe for further inference.
-                if ("prompt_tokens" not in score["usage"] or "completion_tokens" not in score["usage"] or
-                    score["usage"]["prompt_tokens"]>b.max_input_tokens or
-                    score["usage"]["completion_tokens"]>b.max_output_tokens+b.max_reasoning_tokens):
+                if not usage_ok:
                     score["guard"]="unverified or excessive usage; further requests stopped"
                     return {"complete":False,"results":results,"ledger":ledger.status()}
             except Exception as exc:
