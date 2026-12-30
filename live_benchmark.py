@@ -8,6 +8,7 @@ from evaluation import Incident, score_response
 from ledger import Ledger
 from pilot_cost import PilotBudget
 from token_factory import send_incident
+from usage_guard import validate_usage
 
 CASES = (
     Incident("database", "Fictional production system: all requests fail because the database is unavailable.", "critical", "database"),
@@ -31,15 +32,18 @@ def run(*, model, api_key, budget, free_credit_microdollars, confirmed, ledger_p
                               free_credit_only_confirmed=confirmed)
             score = score_response(case, response["content"])
             usage = response.get("usage")
-            score["usage"] = {k: v for k, v in usage.items() if k in {"prompt_tokens","completion_tokens","total_tokens"} and type(v) is int and v >= 0} if isinstance(usage, dict) else {}
+            score["usage"],usage_ok=validate_usage(usage,budget)
             score["elapsed_ms"] = round((perf_counter() - started)*1000)
             results.append(score)
+            if not usage_ok:
+                score["guard"]="unverified or excessive usage; further requests stopped"
+                break
         except Exception as exc:
             results.append({"case_id": case.case_id, "error_type": type(exc).__name__})
             break  # no retry, reservation retained
     return {"model_requested":model, "cases":results, "requested":budget.requests,
             "correct":sum(r.get("correct",False) for r in results), "ledger":ledger.status(),
-            "complete":len(results)==budget.requests and all("error_type" not in r for r in results)}
+            "complete":len(results)==budget.requests and all("error_type" not in r and "guard" not in r for r in results)}
 
 
 def main():
