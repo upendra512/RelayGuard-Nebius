@@ -26,7 +26,7 @@ class TokenFactoryTests(unittest.TestCase):
         self.assertEqual(self.ledger.status()["remaining"],10)
 
     def test_real_request_shape_with_injected_mock(self):
-        self.opener.open.return_value=io.BytesIO(json.dumps({"choices":[{"message":{"content":"{}"}}],"usage":{"total_tokens":10}}).encode())
+        self.opener.open.return_value=io.BytesIO(json.dumps({"model":self.kw["model"],"choices":[{"message":{"content":"{}"},"finish_reason":"stop"}],"usage":{"total_tokens":10}}).encode())
         response=send_incident(CASES[0],free_credit_only_confirmed=True,**self.kw)
         request=self.opener.open.call_args.args[0]
         self.assertEqual(request.full_url,"https://api.tokenfactory.nebius.com/v1/chat/completions")
@@ -42,3 +42,4 @@ class TokenFactoryTests(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             send_incident(CASES[0],free_credit_only_confirmed=True,**self.kw)
         self.assertEqual(self.opener.open.call_count,1)
+
