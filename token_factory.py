@@ -5,7 +5,7 @@ a secondary local cap, not a substitute for provider-side zero-paid-overage.
 """
 import json
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from evaluation import API_BASE, prepare_request
+from evaluation import API_BASE, prepare_request, unique_object
 from ledger import Ledger
 
 
@@ -38,8 +38,13 @@ def send_incident(case, *, model, api_key, ledger: Ledger, reservation_id,
         raw=response.read(65537)
         if len(raw)>65536:
             raise ValueError("oversize response")
-    record=json.loads(raw)
-    content=record["choices"][0]["message"]["content"]
+    record=json.loads(raw,object_pairs_hook=unique_object)
+    if record.get("model") != model:
+        raise ValueError("provider model identity missing or unexpected")
+    choices=record.get("choices")
+    if not isinstance(choices,list) or len(choices)!=1 or choices[0].get("finish_reason")!="stop":
+        raise ValueError("incomplete or ambiguous provider response")
+    content=choices[0]["message"]["content"]
     if not isinstance(content,str):
         raise ValueError("non-text response")
     return {"content":content,"usage":record.get("usage"),"model":record.get("model")}
