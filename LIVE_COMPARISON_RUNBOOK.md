@@ -11,3 +11,22 @@ At the latest check the Token Factory portal was signed out, and no API key or c
 
 Official API: https://docs.tokenfactory.nebius.com/api-reference/introduction
 Billing: https://docs.tokenfactory.nebius.com/other-capabilities/billing
+
+## Builder Program promotional grant
+
+Enrollment is not confirmation of available credit. Review and submit the official
+registration yourself (the terms prohibit automated signups):
+https://dev.nebius.com/builders#form . After verification, inspect the account
+console for the actual credit amount, expiration, and provider-side prevention of
+paid overage. If any paid overage is possible, do not run.
+
+As an additional gate, create a private JSON receipt **only after** inspecting the
+console: use fields `source` ("token-factory-account-console"),
+`verified_zero_paid_overage` (true), `promotional_only` (true),
+`remaining_microdollars` (integer, actual balance), `verified_at` and
+`expires_at` (actual ISO 8601 timestamps with timezone). Do not place the file
+in a repository. The receipt expires for execution after 15 minutes; it is an
+operator attestation, not provider verification. A receipt cannot make paid
+overage safe.
+
+Run `python credit_preflight.py --receipt PRIVATE_RECEIPT --ledger PRIVATE_LEDGER --output PRIVATE_REPORT --model MODEL_A INPUT_RATE_A OUTPUT_RATE_A REASONING_BOUND_A --model MODEL_B INPUT_RATE_B OUTPUT_RATE_B REASONING_BOUND_B --execute-free-only`.
