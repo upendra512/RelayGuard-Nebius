@@ -10,6 +10,7 @@ from ledger import Ledger
 from pilot_cost import PilotBudget
 from token_factory import send_incident, ENDPOINTS
 from usage_guard import validate_usage
+from pilot_report import summarize
 
 
 def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path,
@@ -52,7 +53,8 @@ def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path
                 return {"complete":False,"results":results,"ledger":ledger.status()}
     return {"complete":True,"results":results,"ledger":ledger.status(),
             "summary":[{"model":m,"correct":sum(r["correct"] for r in results if r["model"]==m),
-                        "cases":2} for m,_,_ in budgets]}
+                        "cases":2} for m,_,_ in budgets],
+            "paired_metrics":summarize(results,[m for m,_,_ in budgets],[c.case_id for c in CASES[:2]])}
 
 
 def main():
