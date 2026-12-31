@@ -1,7 +1,6 @@
 """Offline incident evaluation; prepares only synthetic request payloads."""
 import json
 from dataclasses import dataclass
-import re
 
 API_BASE = "https://api.tokenfactory.nebius.com/v1/"
 ALLOWED_SEVERITIES = {"low", "medium", "high", "critical"}
@@ -51,7 +50,7 @@ def score_response(case: Incident, content: str) -> dict:
         answer = json.loads(content,object_pairs_hook=unique_object)
         if not isinstance(answer, dict) or set(answer) != {"severity", "category"}:
             raise ValueError("unexpected response schema")
-        if answer["severity"] not in ALLOWED_SEVERITIES or not isinstance(answer["category"], str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,39}",answer["category"]):
+        if answer["severity"] not in ALLOWED_SEVERITIES or not isinstance(answer["category"], str) or answer["category"] not in CATEGORIES:
             raise ValueError("invalid response fields")
     except (ValueError, TypeError):
         return {"case_id": case.case_id, "valid": False, "correct": False}
