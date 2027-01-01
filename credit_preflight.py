@@ -8,14 +8,25 @@ import json
 import os
 from pathlib import Path
 
+from evaluation import unique_object
 from paired_live import compare
 from token_factory import send_incident
 
 MAX_GRANT = 25_000_000
 
 
+def parse_attestation(text):
+    def invalid_constant(_):
+        raise ValueError("non-finite receipt field")
+    return json.loads(text, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+
+
 def validate(receipt, now=None):
-    now = now or datetime.now(timezone.utc)
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("timezone-aware clock required")
+    now = now.astimezone(timezone.utc)
     if (not isinstance(receipt, dict) or receipt.get("source") != "token-factory-account-console"
             or receipt.get("verified_zero_paid_overage") is not True
             or receipt.get("promotional_only") is not True):
@@ -24,10 +35,12 @@ def validate(receipt, now=None):
     if type(balance) is not int or not 0 < balance <= MAX_GRANT:
         raise ValueError("invalid promotional balance")
     def parse(field):
+        if not isinstance(receipt.get(field), str):
+            raise ValueError(f"missing or invalid {field}")
         value = datetime.fromisoformat(receipt[field])
         if value.tzinfo is None:
             raise ValueError("timezone required")
-        return value
+        return value.astimezone(timezone.utc)
     verified, expires = parse("verified_at"), parse("expires_at")
     if not now - timedelta(minutes=15) <= verified <= now < expires:
         raise PermissionError("stale, future or expired console verification")
@@ -64,7 +77,7 @@ def main():
     receipt, ledger, output = private_path(args.receipt), private_path(args.ledger), private_path(args.output, fresh=True)
     if len({receipt, ledger, output}) != 3:
         parser.error("three distinct private paths required")
-    attestation = json.loads(receipt.read_text())
+    attestation = parse_attestation(receipt.read_text(encoding="utf-8"))
     balance = validate(attestation)
     result = compare(models=[(m, i, o, int(r)) for m, i, o, r in args.model],
                      api_key=os.getenv("NEBIUS_API_KEY"), free_credit_microdollars=balance,
