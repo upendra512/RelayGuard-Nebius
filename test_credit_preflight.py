@@ -37,3 +37,13 @@ class CreditPreflightTests(unittest.TestCase):
     def test_private_repo_exclusion(self):
         with self.assertRaises(ValueError):
             private_path(Path(__file__).parent / "receipt.json")
+
+    def test_expiry_mid_pilot_stops_dispatch(self):
+        from credit_preflight import checked_sender
+        sent = []
+        times = iter([self.now, self.now + timedelta(minutes=16)])
+        dispatch = checked_sender(self.receipt, sender=sent.append, clock=lambda: next(times))
+        dispatch("first")
+        with self.assertRaises(PermissionError):
+            dispatch("second")
+        self.assertEqual(sent, ["first"])
