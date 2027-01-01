@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 
 from paired_live import compare
+from token_factory import send_incident
 
 MAX_GRANT = 25_000_000
 
@@ -43,6 +44,14 @@ def private_path(path, *, fresh=False):
     return path
 
 
+def checked_sender(receipt, *, sender=send_incident, clock=lambda: datetime.now(timezone.utc)):
+    """Do not issue later requests after the console check or grant expires."""
+    def dispatch(*args, **kwargs):
+        validate(receipt, now=clock())
+        return sender(*args, **kwargs)
+    return dispatch
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--receipt", type=Path, required=True)
@@ -55,10 +64,12 @@ def main():
     receipt, ledger, output = private_path(args.receipt), private_path(args.ledger), private_path(args.output, fresh=True)
     if len({receipt, ledger, output}) != 3:
         parser.error("three distinct private paths required")
-    balance = validate(json.loads(receipt.read_text()))
+    attestation = json.loads(receipt.read_text())
+    balance = validate(attestation)
     result = compare(models=[(m, i, o, int(r)) for m, i, o, r in args.model],
                      api_key=os.getenv("NEBIUS_API_KEY"), free_credit_microdollars=balance,
-                     confirmed=True, ledger_path=ledger, region=args.region)
+                     confirmed=True, ledger_path=ledger, region=args.region,
+                     sender=checked_sender(attestation))
     with output.open("x") as f:
         json.dump({"provenance": "live Token Factory request", **result}, f, indent=2, allow_nan=False)
     return 0 if result["complete"] else 1
