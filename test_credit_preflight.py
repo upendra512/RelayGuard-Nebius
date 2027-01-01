@@ -47,3 +47,25 @@ class CreditPreflightTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             dispatch("second")
         self.assertEqual(sent, ["first"])
+
+    def test_ambiguous_attestation_never_reaches_dispatch(self):
+        from credit_preflight import parse_attestation
+        for text in ('{"promotional_only":false,"promotional_only":true}',
+                     '{"balance":NaN}', '{"nested":{"x":1,"x":2}}'):
+            with self.assertRaises(ValueError):
+                parse_attestation(text)
+
+    def test_malformed_receipt_time_or_clock(self):
+        for invalid in (None, False, 1, "2026-12-01"):
+            with self.assertRaises(ValueError):
+                validate({**self.receipt, "verified_at": invalid}, self.now)
+        with self.assertRaises(ValueError):
+            validate(self.receipt, self.now.replace(tzinfo=None))
+
+    def test_offset_aware_fifteen_minute_cutoff(self):
+        india = timezone(timedelta(hours=5, minutes=30))
+        verified = (self.now - timedelta(minutes=15)).astimezone(india)
+        receipt = {**self.receipt, "verified_at": verified.isoformat()}
+        self.assertEqual(validate(receipt, self.now), 25_000_000)
+        with self.assertRaises(PermissionError):
+            validate(receipt, self.now + timedelta(microseconds=1))
