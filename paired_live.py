@@ -32,12 +32,30 @@ def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path
         raise ValueError("combined reservations exceed half of verified free credits")
     ledger=Ledger(ledger_path,cap=total,calls=4)
     results=[]
+
+    def report():
+        status = ledger.status()
+        paired = summarize(results, [m for m,_,_ in budgets], [c.case_id for c in CASES[:2]])
+        usage = {"planned_calls": 4, "reserved_calls": 4 - status["calls_left"],
+                 "planned_microdollars": total, "reserved_microdollars": total - status["remaining"],
+                 "verified_usage_rows": sum("usage" in r and "guard" not in r for r in results),
+                 "scope": "Local reservations only. Provider billing must be checked separately."}
+        complete = paired["complete"] and status == {"remaining": 0, "calls_left": 0}
+        return {"complete": complete, "results": results, "ledger": status,
+                "reservations": usage, "paired_metrics": paired,
+                "summary": [{"model": m["model"], "correct": m["correct"], "cases": m["paired_cases"]}
+                            for m in paired["models"]]}
+
     for case in CASES[:2]:
         for model,b,cost in budgets:
+            before = ledger.status()
             started=perf_counter()
             try:
                 r=sender(case,model=model,api_key=api_key,ledger=ledger,reservation_id=model+":"+case.case_id,
                          worst_case_microdollars=cost,free_credit_only_confirmed=confirmed,region=region)
+                expected = {"calls_left": before["calls_left"] - 1, "remaining": before["remaining"] - cost}
+                if ledger.status() != expected:
+                    raise ValueError("reservation mismatch")
                 score=score_response(case,r["content"])
                 usage=r.get("usage")
                 score["usage"],usage_ok=validate_usage(usage,b)
@@ -47,14 +65,11 @@ def compare(*, models, api_key, free_credit_microdollars, confirmed, ledger_path
                 # Unknown or unexpectedly large usage is not safe for further inference.
                 if not usage_ok:
                     score["guard"]="unverified or excessive usage; further requests stopped"
-                    return {"complete":False,"results":results,"ledger":ledger.status()}
+                    return report()
             except Exception as exc:
                 results.append({"model":model,"case_id":case.case_id,"error_type":type(exc).__name__})
-                return {"complete":False,"results":results,"ledger":ledger.status()}
-    return {"complete":True,"results":results,"ledger":ledger.status(),
-            "summary":[{"model":m,"correct":sum(r["correct"] for r in results if r["model"]==m),
-                        "cases":2} for m,_,_ in budgets],
-            "paired_metrics":summarize(results,[m for m,_,_ in budgets],[c.case_id for c in CASES[:2]])}
+                return report()
+    return report()
 
 
 def main():
