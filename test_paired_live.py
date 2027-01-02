@@ -30,3 +30,32 @@ class PairTest(unittest.TestCase):
             self.assertFalse(r["complete"])
             self.assertEqual(len(r["results"]),1)
             self.assertEqual(r["ledger"]["calls_left"],3)
+
+    def test_timeout_preserves_first_pair_and_all_reservations(self):
+        attempts = []
+        def sender(case, **options):
+            options["ledger"].reserve(options["reservation_id"], options["worst_case_microdollars"])
+            attempts.append(options["model"])
+            if len(attempts) == 3:
+                raise TimeoutError("private diagnostic")
+            return {"content": '{}', "usage": {"prompt_tokens": 30, "completion_tokens": 2}}
+        with tempfile.TemporaryDirectory() as d:
+            result = compare(models=MODELS, api_key="fixture", free_credit_microdollars=20000,
+                             confirmed=True, ledger_path=Path(d)/"ledger", sender=sender)
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["reservations"]["reserved_calls"], 3)
+        self.assertEqual(result["reservations"]["verified_usage_rows"], 2)
+        self.assertEqual(result["paired_metrics"]["paired_cases"], 1)
+        self.assertEqual(result["paired_metrics"]["head_to_head"]["excluded_cases"], 1)
+        self.assertNotIn("private diagnostic", str(result))
+        self.assertEqual(len(attempts), 3)
+
+    def test_incomplete_accounting_prevents_completion(self):
+        def broken_sender(case, **options):
+            return {"content": "{}", "usage": {"prompt_tokens": 40, "completion_tokens": 3}}
+        with tempfile.TemporaryDirectory() as d:
+            result = compare(models=MODELS, api_key="fixture", free_credit_microdollars=20000,
+                             confirmed=True, ledger_path=Path(d)/"ledger", sender=broken_sender)
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["reservations"]["reserved_microdollars"], 0)
+        self.assertEqual(len(result["results"]), 1)
