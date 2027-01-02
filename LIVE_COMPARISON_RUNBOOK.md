@@ -30,3 +30,17 @@ operator attestation, not provider verification. A receipt cannot make paid
 overage safe.
 
 Run `python credit_preflight.py --receipt PRIVATE_RECEIPT --ledger PRIVATE_LEDGER --output PRIVATE_REPORT --model MODEL_A INPUT_RATE_A OUTPUT_RATE_A REASONING_BOUND_A --model MODEL_B INPUT_RATE_B OUTPUT_RATE_B REASONING_BOUND_B --execute-free-only`.
+
+## Reconciling an interrupted comparison
+
+The pilot stops if a response arrives without the expected per-call ledger
+reservation. A timeout can consume a reservation even when it yields no
+verified token counts. Compare `reservations.reserved_calls` with
+`reservations.verified_usage_rows` and inspect the console before any further
+action. The head-to-head summary counts only complete, matched pairs, even
+when the pilot stops partway through. Local reservations do not measure
+provider charges. Never retry automatically.
+
+The [hackathon rules](https://nebiusaibuilderhackathon.devpost.com/rules)
+direct Builder Program exception requests to the sponsor's Discord.
+A pending request does not authorize any inference calls.
